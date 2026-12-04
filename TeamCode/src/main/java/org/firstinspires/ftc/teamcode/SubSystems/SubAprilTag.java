@@ -16,6 +16,7 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
 import java.util.List;
 
+// Class description: AT cluster recognision for autonomous aiming.
 public class SubAprilTag {
     private VisionPortal visionPortal;
     private AprilTagProcessor aprilTag;

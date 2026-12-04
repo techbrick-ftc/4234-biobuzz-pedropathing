@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.SubSystems;
 
+// Class description: Manages data that needs to persist following the transition from auto to teleop.
 public class SubData {
 
     public static boolean isBlueTeam = false;

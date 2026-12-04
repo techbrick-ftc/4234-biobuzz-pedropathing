@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.SubSystems;
 import com.qualcomm.hardware.dfrobot.HuskyLens;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
+// Class description: HuskyLens code
 public class SubVision {
 
     // Vision modes. Add a new entry here to support another HuskyLens algorithm.

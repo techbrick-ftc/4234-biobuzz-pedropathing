@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
+// Class description: Code and math for turret control and autnonmous aiming.
 public class SubTurret {
 
     private final DcMotorEx turretRotation;

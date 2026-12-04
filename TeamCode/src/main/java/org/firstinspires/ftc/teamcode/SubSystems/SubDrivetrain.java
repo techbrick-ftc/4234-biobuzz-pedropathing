@@ -11,6 +11,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit
 
 import java.util.List;
 
+// Class description: Drivetrain code for TeleOP
 public class SubDrivetrain {
 
     private final DcMotorEx frontRight;
