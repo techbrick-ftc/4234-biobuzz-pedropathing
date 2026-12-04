@@ -9,6 +9,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.SubSystems.SubData;
 import org.firstinspires.ftc.teamcode.SubSystems.SubDrivetrain;
 import org.firstinspires.ftc.teamcode.SubSystems.SubTurret;
+import org.firstinspires.ftc.teamcode.SubSystems.SubIntake;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 @TeleOp(name = "TeleOP Main")
@@ -55,6 +56,7 @@ public class TeleOPMain extends LinearOpMode {
     // Declare drivetrain subsystem, turret, and follower
     SubDrivetrain drive = null;
     SubTurret turret = null;
+    SubIntake intake = null;
     Follower follower = null;
 
     @Override
@@ -66,6 +68,7 @@ public class TeleOPMain extends LinearOpMode {
         // Initialize subsystems and localizer follower
         drive = new SubDrivetrain(hardwareMap, 0);
         turret = new SubTurret(hardwareMap);
+        intake = new SubIntake(hardwareMap);
         follower = Constants.create(hardwareMap);
         follower.setPose(new Pose(0, 0, 0));
 
@@ -139,6 +142,15 @@ public class TeleOPMain extends LinearOpMode {
                 } else if (gamepad2.x) {
                     isBlueTeam = true;
                     SubData.setTeamColor(true);
+                }
+
+                // Intake Toggle (outtake has precedent for fail-safing)
+                if (gamepad1.right_trigger > 0.1) {
+                    intake.setPower(-1);
+                } else if (gamepad1.left_trigger > 0.1) {
+                    intake.setPower(1);
+                } else {
+                    intake.setPower(0);
                 }
 
 

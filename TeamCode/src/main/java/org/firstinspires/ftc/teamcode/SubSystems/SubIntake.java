@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.SubSystems;
 
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -15,9 +16,12 @@ public class SubIntake {
 
         // Directions
         intake.setDirection(DcMotorSimple.Direction.REVERSE); // TODO: Assign direction once attached
+
+        // 0PB
+        intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
     }
 
-    public void intakePower(double pow) {
+    public void setPower(double pow) {
         intake.setPower(pow);
     }
 }
