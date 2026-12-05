@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.SubSystems;
 
+import com.qualcomm.robotcore.hardware.AnalogInput;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -10,8 +12,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 // Class description: Code and math for turret control and autnonmous aiming.
 public class SubTurret {
 
-    private final DcMotorEx turretRotation;
+    private final CRServo turretRotation;
     private final DcMotorEx flyWheel;
+    private AnalogInput turretRotationSens;
 
     // Turret Info
     public static final double TURRET_GEAR_RATIO = 2.75;
@@ -34,23 +37,28 @@ public class SubTurret {
         isBlueTeam = SubData.recallTeam();
 
         // Motor Definitions
-        turretRotation = hardwareMap.get(DcMotorEx.class, "turret");
+        turretRotation = hardwareMap.get(CRServo.class, "turret");
         flyWheel = hardwareMap.get(DcMotorEx.class, "flywheel");
+        turretRotationSens = hardwareMap.get(AnalogInput.class, "rot");
 
         // Directions
         turretRotation.setDirection(DcMotorSimple.Direction.FORWARD);
         flyWheel.setDirection(DcMotorSimple.Direction.FORWARD);
 
         // Zero Power Behavior
-        turretRotation.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         flyWheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
         // Run Modes
-        turretRotation.setTargetPosition(0);
-        turretRotation.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        turretRotation.setPower(0);
         turretRotation.setPower(turretPower);
 
         flyWheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
+
+        // Initialize turret aiming (analog absolute encoder for initialization, digital for positioning)
+        double offsetRot = getAbsoluteRotation();
+
+
     }
 
     public void setTargetAngle(double targetAngleInRadians) {
@@ -60,7 +68,7 @@ public class SubTurret {
         double unwrappedTargetAngle = currentAngleInRadians + deltaAngle;
 
         turretTargetAngle = (int) Math.round(unwrappedTargetAngle * ticksPerRad);
-        turretRotation.setTargetPosition(turretTargetAngle);
+        turretRotation.setturretTargetAngle);
         turretRotation.setPower(turretPower);
     }
 
@@ -94,44 +102,8 @@ public class SubTurret {
 
     }
 
-    // Flywheel Control Methods
-
-    public void setFlywheelPower(double power) {
-        flyWheel.setPower(power);
-    }
-    public void setFlywheelVelocity(double velocity) {
-        flyWheel.setVelocity(velocity);
-    }
-    public double getFlywheelVelocity() {
-        return flyWheel.getVelocity();
+    public double getAbsoluteRotation() {
+        return ((turretRotationSens.getVoltage() + 1.65) * 180);
     }
 
-    // Status Methods
-
-    public int getTurretCurrentPosition() {
-        return turretRotation.getCurrentPosition();
-    }
-    public double getTurretTargetAngle(AngleUnit unit) {
-        double radians = turretTargetAngle / (TURRET_GEAR_RATIO * TURRET_TICKS_PER_RADIAN);
-        return unit.fromRadians(radians);
-    }
-    public double getTurretCurrentAngle(AngleUnit unit) {
-        double radians = getTurretCurrentPosition() / (TURRET_GEAR_RATIO * TURRET_TICKS_PER_RADIAN);
-        return unit.fromRadians(radians);
-    }
-    public boolean isTurretAtTarget() {
-        return Math.abs(getTurretCurrentPosition() - turretTargetAngle) <= TARGET_TOLERANCE_TICKS;
-    }
-
-    public double getDistanceToTarget() {
-        return distanceToTarget;
-    }
-
-    public DcMotorEx getTurretRotation() {
-        return turretRotation;
-    }
-
-    public DcMotorEx getFlyWheel() {
-        return flyWheel;
-    }
 }
