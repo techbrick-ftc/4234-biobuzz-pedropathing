@@ -27,7 +27,6 @@ public class TeleOPMain extends LinearOpMode {
 
     boolean previousStickReset = false;
     boolean previousBumpers = false;
-    boolean previousX = false;
 
     double xP;
     double yP;
@@ -121,12 +120,9 @@ public class TeleOPMain extends LinearOpMode {
 
 
                 // Heading lock toggle (X button edge detection)
-                boolean currentX = gamepad1.x;
-                if (currentX && !previousX) {
+                if (gamepad1.xWasPressed()) {
                     drive.setHeadingLock(!drive.isHeadingLockEnabled());
                 }
-                previousX = currentX;
-
 
                 // Seesaw Toggle (B / Y)
                 if (gamepad1.b) {
