@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.I2cDevice;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
@@ -14,7 +15,8 @@ public class SubTurret {
 
     private final CRServo turretRotation;
     private final DcMotorEx flyWheel;
-    private AnalogInput turretRotationSens;
+    private AnalogInput turretRotationAnalog;
+    private DcMotor turretRotationDigitalSensor; // NOT A MOTOR
 
     // Turret Info
     public static final double TURRET_GEAR_RATIO = 2.75;
@@ -39,7 +41,7 @@ public class SubTurret {
         // Motor Definitions
         turretRotation = hardwareMap.get(CRServo.class, "turret");
         flyWheel = hardwareMap.get(DcMotorEx.class, "flywheel");
-        turretRotationSens = hardwareMap.get(AnalogInput.class, "rot");
+        turretRotationAnalog = hardwareMap.get(AnalogInput.class, "rot");
 
         // Directions
         turretRotation.setDirection(DcMotorSimple.Direction.FORWARD);
@@ -61,9 +63,10 @@ public class SubTurret {
 
     }
 
-    public void setTargetAngle(double targetAngleInRadians) {
+    public void setTargetAngle(double targetAngleInRadians, double offset) {
         double ticksPerRad = TURRET_GEAR_RATIO * TURRET_TICKS_PER_RADIAN;
-        double currentAngleInRadians = turretRotation.getCurrentPosition() / ticksPerRad;
+        double currentTurretRotation = turretRotationDigitalSensor.getCurrentPosition() - offset;
+        double currentAngleInRadians = turretRotationD.getCurrentPosition() / ticksPerRad;
         double deltaAngle = AngleUnit.normalizeRadians(targetAngleInRadians - currentAngleInRadians);
         double unwrappedTargetAngle = currentAngleInRadians + deltaAngle;
 
@@ -77,7 +80,7 @@ public class SubTurret {
     }
 
     public void setTargetAngle(double targetAngle, AngleUnit unit) {
-        setTargetAngle(unit.toRadians(targetAngle));
+        setTargetAngle(unit.toRadians(targetAngle, offsetRot));
     }
 
     public void setTurretPower(double power) {
@@ -103,7 +106,9 @@ public class SubTurret {
     }
 
     public double getAbsoluteRotation() {
-        return ((turretRotationSens.getVoltage() + 1.65) * 180);
+        return ((turretRotationAnalog.getVoltage() + 1.65) * 180);
     }
 
 }
+
+// TODO: Turret ratio is 2.75:1 as per GoBilda website. Motor encoder is mounted to smaller gear at a 1:1 ratio. Need to add this gear ratio to the code.
