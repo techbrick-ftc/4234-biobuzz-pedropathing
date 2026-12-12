@@ -30,7 +30,7 @@ public class SubIntake {
     }
 
     public void fire() {
-        lifter.setPower(.8);
+        lifter.setPower(1);
     }
 
     public void stopFire() {
