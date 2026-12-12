@@ -238,20 +238,21 @@ public class TeleOPMain extends LinearOpMode {
                     intake.stopFire();
                 }
 
+                // Throat servos disabled (uncomment with SubTurret's throat code to restore)
                 // Throat hold (GP1 left bumper closes the throat while held; releasing opens it again)
-                boolean throatClosed = gamepad1.left_bumper;
-                if (throatClosed) {
-                    turret.ContractDynamic();
-                } else {
-                    turret.ExtendDynamic();
-                }
+                // boolean throatClosed = gamepad1.left_bumper;
+                // if (throatClosed) {
+                //     turret.ContractDynamic();
+                // } else {
+                //     turret.ExtendDynamic();
+                // }
 
                 // Allows adjustment of positions on-the-fly in case of gear slippage. Be cautious when using.
-                if (gamepad2.dpadUpWasPressed()) {
-                    turret.incThroatPos(0.06);
-                } else if (gamepad2.dpadDownWasPressed()) {
-                    turret.incThroatPos(0.06);
-                }
+                // if (gamepad2.dpadUpWasPressed()) {
+                //     turret.incThroatPos(0.06);
+                // } else if (gamepad2.dpadDownWasPressed()) {
+                //     turret.incThroatPos(0.06);
+                // }
 
 
                 // Drive execution
@@ -322,7 +323,7 @@ public class TeleOPMain extends LinearOpMode {
                 // Gamepad 1 Controls
                 telemetry.addLine("Gamepad 1 Controls -----------------------------");
                 telemetry.addData("Flywheel", "%s ([DPAD_U] high, [DPAD_L] medium, [DPAD_D] low, [DPAD_R] off)", flywheelMode);
-                telemetry.addData("Throat", throatClosed ? "CLOSED (release [LB] to open)" : "OPEN (hold [LB] to close)");
+                // telemetry.addData("Throat", throatClosed ? "CLOSED (release [LB] to open)" : "OPEN (hold [LB] to close)");
                 telemetry.addData("Fire", firing ? "FIRING (release [RB] to stop)" : "OFF (hold [RB] to fire)");
                 telemetry.addLine();
 

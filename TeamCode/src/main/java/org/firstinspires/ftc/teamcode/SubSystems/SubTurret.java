@@ -15,8 +15,9 @@ public class SubTurret {
 
     private final Servo turretRotation;
     private final DcMotorEx flyWheel;
-    private final Servo throatL;
-    private final Servo throatR;
+    // Throat servos disabled: never initialized or commanded (uncomment all throat code to restore)
+    // private final Servo throatL;
+    // private final Servo throatR;
 
     // Turret Info
     public static final double TURRET_GEAR_RATIO = 2.75;
@@ -37,13 +38,13 @@ public class SubTurret {
     public static final double TARGET_HEIGHT_IN  = 34.0; // TODO: Measure
     public static final double SHOOTER_HEIGHT_IN = 0.0;  // TODO: Measure (ball launch point)
 
-    // Throat Management //TODO: update as needed
-    final double THROAT_CONTRACTED_POSITION = 0.24;
-    final double THROAT_EXPANDED_POSITION = 0.55;
+    // Throat Management (disabled) //TODO: update as needed
+    // final double THROAT_CONTRACTED_POSITION = 0.24;
+    // final double THROAT_EXPANDED_POSITION = 0.55;
 
     // This allows for accomodation of gear slippage during the match.
-    double throatContractedOTF = THROAT_CONTRACTED_POSITION;
-    double throatExpandedOTF = THROAT_EXPANDED_POSITION;
+    // double throatContractedOTF = THROAT_CONTRACTED_POSITION;
+    // double throatExpandedOTF = THROAT_EXPANDED_POSITION;
 
     public static boolean isBlueTeam = SubData.isBlueTeam;
 
@@ -57,14 +58,14 @@ public class SubTurret {
         // Motor Definitions
         turretRotation = hardwareMap.get(Servo.class, "turret");
         flyWheel = hardwareMap.get(DcMotorEx.class, "flywheel");
-        throatL = hardwareMap.get(Servo.class, "throatL");
-        throatR = hardwareMap.get(Servo.class, "throatR");
+        // throatL = hardwareMap.get(Servo.class, "throatL");
+        // throatR = hardwareMap.get(Servo.class, "throatR");
 
         // Directions
         turretRotation.setDirection(Servo.Direction.FORWARD);
         flyWheel.setDirection(DcMotorSimple.Direction.FORWARD);
-        throatL.setDirection(Servo.Direction.REVERSE);
-        throatR.setDirection(Servo.Direction.REVERSE);
+        // throatL.setDirection(Servo.Direction.REVERSE);
+        // throatR.setDirection(Servo.Direction.REVERSE);
 
         // Use the goBILDA servo's full pulse range so SERVO_RANGE_RAD maps correctly (SDK default is 600-2400 us)
         if (turretRotation instanceof ServoImplEx) {
@@ -146,46 +147,47 @@ public class SubTurret {
         return flywheelTargetRPM;
     }
 
-    public void ContractStatic() {
-
-        throatR.setPosition(THROAT_CONTRACTED_POSITION);
-        throatL.setPosition(THROAT_CONTRACTED_POSITION);
-
-    }
-
-    public void ExpandStatic() {
-
-        throatR.setPosition(THROAT_EXPANDED_POSITION);
-        throatL.setPosition(THROAT_EXPANDED_POSITION);
-
-    }
-
-    public void ContractDynamic() {
-
-        throatR.setPosition(throatContractedOTF);
-        throatL.setPosition(throatExpandedOTF);
-
-    }
-
-    public void ExtendDynamic() {
-
-        throatR.setPosition(throatExpandedOTF);
-        throatL.setPosition(throatExpandedOTF);
-
-    }
-
-    public void throatPos(double position) {
-
-        throatR.setPosition(position);
-        throatL.setPosition(position);
-
-    }
-
-    public void incThroatPos(double increment) {
-
-        throatContractedOTF += increment;
-        throatExpandedOTF += increment;
-
-    }
+    // Throat servo methods (disabled)
+    // public void ContractStatic() {
+    //
+    //     throatR.setPosition(THROAT_CONTRACTED_POSITION);
+    //     throatL.setPosition(THROAT_CONTRACTED_POSITION);
+    //
+    // }
+    //
+    // public void ExpandStatic() {
+    //
+    //     throatR.setPosition(THROAT_EXPANDED_POSITION);
+    //     throatL.setPosition(THROAT_EXPANDED_POSITION);
+    //
+    // }
+    //
+    // public void ContractDynamic() {
+    //
+    //     throatR.setPosition(throatContractedOTF);
+    //     throatL.setPosition(throatExpandedOTF);
+    //
+    // }
+    //
+    // public void ExtendDynamic() {
+    //
+    //     throatR.setPosition(throatExpandedOTF);
+    //     throatL.setPosition(throatExpandedOTF);
+    //
+    // }
+    //
+    // public void throatPos(double position) {
+    //
+    //     throatR.setPosition(position);
+    //     throatL.setPosition(position);
+    //
+    // }
+    //
+    // public void incThroatPos(double increment) {
+    //
+    //     throatContractedOTF += increment;
+    //     throatExpandedOTF += increment;
+    //
+    // }
 
 }
