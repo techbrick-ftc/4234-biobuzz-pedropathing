@@ -136,7 +136,7 @@ Heading lock is enabled by default. When the turn stick returns to zero, the con
 
 | Driver Station Name | Class | Purpose |
 |---|---|---|
-| `TeleOP Main` | `TeleOPs/TeleOPMain` | **Primary competition TeleOp.** Drive, intake, Limelight turret tracking, and distance-based flywheel. |
+| `TeleOP Main` | `TeleOPs/TeleOPMain` | **Primary competition TeleOp.** Drive, intake, throat, Limelight turret tracking, and distance-based flywheel. |
 | `TeleOP Main Old` | `TeleOPs/TeleOPMainOld` | Backup of the previous TeleOp (odometry turret aim via `SubTurret.Set()`). |
 | `Testing TeleOp` | `TeleOPs/Testing` | Drivetrain-only diagnostics. Uses its own mapping: B slow toggle, GP1 LB+RB field-centric, Y heading lock. |
 | `Turret Rotater Test` | `TeleOPs/TurretRotaterTest` | Manual turret aim with the GP1 left stick (left = +90°, up = 0°, right = −90°). |
@@ -169,6 +169,7 @@ Heading lock is enabled by default. When the turn stick returns to zero, the con
 * **B:** Seesaw human player side DOWN.
 * **Right Trigger:** Outtake (intake power `-1`, takes priority).
 * **Left Trigger:** Intake (intake power `+1`).
+* **Left Bumper (hold):** Close the throat (`turret.Contract()`). Releasing it opens the throat (`turret.Expand()`). This is a hold, not a toggle.
 
 ### Gamepad 2 (Operator)
 * **Left Bumper + Right Bumper:** Toggle field-centric / robot-centric.
