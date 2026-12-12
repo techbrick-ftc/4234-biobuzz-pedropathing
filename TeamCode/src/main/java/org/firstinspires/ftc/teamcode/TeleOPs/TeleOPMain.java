@@ -241,9 +241,16 @@ public class TeleOPMain extends LinearOpMode {
                 // Throat hold (GP1 left bumper closes the throat while held; releasing opens it again)
                 boolean throatClosed = gamepad1.left_bumper;
                 if (throatClosed) {
-                    turret.Contract();
+                    turret.ContractDynamic();
                 } else {
-                    turret.Expand();
+                    turret.ExtendDynamic();
+                }
+
+                // Allows adjustment of positions on-the-fly in case of gear slippage. Be cautious when using.
+                if (gamepad2.dpadUpWasPressed()) {
+                    turret.incThroatPos(0.06);
+                } else if (gamepad2.dpadDownWasPressed()) {
+                    turret.incThroatPos(0.06);
                 }
 
 

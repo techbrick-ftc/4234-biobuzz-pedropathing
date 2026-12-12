@@ -38,8 +38,12 @@ public class SubTurret {
     public static final double SHOOTER_HEIGHT_IN = 0.0;  // TODO: Measure (ball launch point)
 
     // Throat Management //TODO: update as needed
-    final double THROAT_CONTRACTED_POSITION = 0.34;
-    final double THROAT_EXPANDED_POSITION = 0.66;
+    final double THROAT_CONTRACTED_POSITION = 0.24;
+    final double THROAT_EXPANDED_POSITION = 0.55;
+
+    // This allows for accomodation of gear slippage during the match.
+    double throatContractedOTF = THROAT_CONTRACTED_POSITION;
+    double throatExpandedOTF = THROAT_EXPANDED_POSITION;
 
     public static boolean isBlueTeam = SubData.isBlueTeam;
 
@@ -142,17 +146,31 @@ public class SubTurret {
         return flywheelTargetRPM;
     }
 
-    public void Contract() {
+    public void ContractStatic() {
 
         throatR.setPosition(THROAT_CONTRACTED_POSITION);
         throatL.setPosition(THROAT_CONTRACTED_POSITION);
 
     }
 
-    public void Expand() {
+    public void ExpandStatic() {
 
         throatR.setPosition(THROAT_EXPANDED_POSITION);
         throatL.setPosition(THROAT_EXPANDED_POSITION);
+
+    }
+
+    public void ContractDynamic() {
+
+        throatR.setPosition(throatContractedOTF);
+        throatL.setPosition(throatExpandedOTF);
+
+    }
+
+    public void ExtendDynamic() {
+
+        throatR.setPosition(throatExpandedOTF);
+        throatL.setPosition(throatExpandedOTF);
 
     }
 
@@ -160,6 +178,13 @@ public class SubTurret {
 
         throatR.setPosition(position);
         throatL.setPosition(position);
+
+    }
+
+    public void incThroatPos(double increment) {
+
+        throatContractedOTF += increment;
+        throatExpandedOTF += increment;
 
     }
 
