@@ -60,7 +60,7 @@ The following code is for use by Team #4234 in the 2026-2027 FTC season BioBuzz.
 
 ### Limelight 3A Specs
 * **Mounting:** Fixed to the chassis, so cluster angles are measured from the robot (absolute), not from the turret.
-* **Pipeline:** `APRILTAG_PIPELINE = 0`. The pipeline must output 3D poses (tag size + camera calibration) for distance-based flywheel control.
+* **Pipeline:** `APRILTAG_PIPELINE = 0`. The pipeline must output 3D poses (tag size + camera calibration) for parallax-corrected aiming and the cluster distance telemetry.
 * **Camera space (`getTargetPoseCameraSpace()`):** x = right, y = down, z = forward (meters, converted to inches in code). `z <= 0` means no 3D pose was sent.
 * **`getTargetXDegrees()` (tx):** horizontal angle, positive = target right of center.
 * **Mounting constants** (in `TeleOPMain`; `TurretRotaterWithAprilTags` has its own copy without pitch). All are TODO: measure.
@@ -137,11 +137,12 @@ Heading lock is enabled by default. When the turn stick returns to zero, the con
 
 | Driver Station Name | Class | Purpose |
 |---|---|---|
-| `TeleOP Main` | `TeleOPs/TeleOPMain` | **Primary competition TeleOp.** Drive, intake, throat, Limelight turret tracking, and distance-based flywheel. |
+| `TeleOP Main` | `TeleOPs/TeleOPMain` | **Primary competition TeleOp.** Drive, intake, throat, Limelight turret tracking, and flywheel speed presets (GP1 DPAD). |
 | `TeleOP Main Old` | `TeleOPs/TeleOPMainOld` | Backup of the previous TeleOp (odometry turret aim via `SubTurret.Set()`). |
 | `Testing TeleOp` | `TeleOPs/Testing` | Drivetrain-only diagnostics. Uses its own mapping: B slow toggle, GP1 LB+RB field-centric, Y heading lock. |
 | `Turret Rotater Test` | `TeleOPs/TurretRotaterTest` | Manual turret aim with the GP1 left stick (left = +90°, up = 0°, right = −90°). |
 | `Turret Rotater With AprilTags` | `TeleOPs/TurretRotaterWithAprilTags` | Limelight cluster tracking test with stick override. GP1 X/B = blue/red, DPAD L/R = cluster. |
+| `Turret Tester` | `TeleOPs/TurretTester` | Steps both throat servos (`SubTurret.throatPos()`) from `0.5` with the GP1 DPAD (U/D = ±0.01, R/L = ±0.1, A = back to 0.5), range `0–1`. Does not move the turret. |
 | `Red Flower Side Test Auto 1` | `Autos/RdFlTestAuto1` | Pedro Ivy path test (`OpMode`), start pose (56, 8, 0°). |
 | `RdFlTestAuto2` | `Autos/RdFlTestAuto2` | Pedro Ivy path test (`LinearOpMode`), line from start to field center. |
 | `Testing Init Team as Red` | `Autos/TestAutoInitializeTeam` | Sets `SubData` team color to red for TeleOp testing. |
@@ -150,9 +151,10 @@ Heading lock is enabled by default. When the turn stick returns to zero, the con
 * `LinearOpMode` with a single-threaded `while (opModeIsActive())` loop. Each loop runs:
   1. `follower.update()`
   2. input handling and drive
-  3. AprilTag turret tracking and flywheel
+  3. AprilTag turret tracking
   4. telemetry
-* Subsystems: `SubDrivetrain`, `SubTurret`, `SubIntake`, Pedro `Follower` (`Constants.create`), and `Limelight3A`. The Limelight is optional; without it the turret holds forward and the flywheel stays off.
+* Subsystems: `SubDrivetrain`, `SubTurret`, `SubIntake`, Pedro `Follower` (`Constants.create`), and `Limelight3A`. The Limelight is optional; without it the turret holds forward.
+* The flywheel is off at start and runs at whichever GP1 DPAD preset was pressed last; GP1 DPAD RIGHT turns it off. The distance-based flywheel call (`turret.setFlywheelFromDistance`) is commented out; the cluster distance is still computed for telemetry.
 * Team color is recalled from `SubData` at init and can be changed on GP2. The seesaw state starts as "human player side down" (it is not recalled from `SubData`).
 * `follower.setPose(new Pose(0, 0, 0))` at init: the odometry pose starts at the origin and is used for telemetry only.
 
@@ -161,9 +163,11 @@ Heading lock is enabled by default. When the turn stick returns to zero, the con
 ### Gamepad 1 (Driver)
 * **Left Stick (X / Y):** Translation.
 * **Right Stick (X):** Rotation.
-* **DPAD UP:** Full drive power (`1.0`).
-* **DPAD LEFT / RIGHT:** Slow drive power (`0.6`).
-* **DPAD DOWN:** Crawl drive power (`0.3`).
+* **DPAD UP:** Flywheel HIGH (`FLYWHEEL_HIGH_RPM = 6000`).
+* **DPAD LEFT:** Flywheel MEDIUM (`FLYWHEEL_MEDIUM_RPM = 4000`).
+* **DPAD DOWN:** Flywheel LOW (`FLYWHEEL_LOW_RPM = 3000`).
+* **DPAD RIGHT:** Flywheel OFF (`setTargetRPM(0)`).
+* Drive power is always `DRIVE_DEFAULT_POWER` (`1.0`); there is no slow or crawl mode.
 * **Left Stick Button + Right Stick Button:** Reset heading (`drive.resetHeading()`).
 * **X:** Toggle heading lock.
 * **Y:** Seesaw human player side UP.
@@ -184,7 +188,7 @@ All TeleOp telemetry is at the end of the loop, split into blocks by which drive
 
 ```java
 telemetry.addLine("Gamepad 1 Controls -----------------------------");
-telemetry.addData("Slow Mode", slowMode ? "ON ([DPAD_UP] to disable)" : "OFF ([DPAD_R/L/D] to enable)");
+telemetry.addData("Flywheel", "%s ([DPAD_U] high, [DPAD_L] medium, [DPAD_D] low, [DPAD_R] off)", flywheelMode);
 telemetry.addLine();
 telemetry.addLine("Gamepad 2 Controls -----------------------------");
 telemetry.addData("Field Centric", fieldCentricActive ? "ON ([GP2 LB+RB] to disable)" : "OFF ([GP2 LB+RB] to enable)");
@@ -224,12 +228,13 @@ $$P_{\text{FR}} = \frac{y - x - \omega}{\text{denominator}} \cdot P_{\text{mult}
 4. **Turret angle:** $\theta = \text{atan2}(\text{left}, \text{forward})$ (positive = left). Without a 3D pose: $\theta = \psi - \text{tx}$.
 5. **Distance:** $d = \text{hypot}(\text{forward}, \text{left})$ inches, smoothed: $d \leftarrow d + 0.5\,(d_{\text{new}} - d)$.
 6. **Update:** if $|\theta - \theta_{\text{cmd}}| >$ `TRACK_DEADBAND_DEGREES` (1°), then $\theta_{\text{cmd}} \leftarrow \theta_{\text{cmd}} + $ `SMOOTHING` $(0.5) \cdot (\theta - \theta_{\text{cmd}})$.
-7. **Lost target:** the turret holds its last angle and the flywheel holds its last speed. The turret is commanded to 0 (forward) once at start.
+7. **Lost target:** the turret holds its last angle. The turret is commanded to 0 (forward) once at start.
 
 ## 4. Turret Servo Position (`SubTurret.setTargetAngle`)
 $$\text{position} = \text{clamp}_{[0,1]}\left(\frac{\text{clamp}(\theta, \pm\pi/2) \cdot 2.75}{10\pi} + 0.5\right)$$
 
 ## 5. Ballistic Flywheel Speed (`SubTurret.computeFlywheelRPM`)
+Not currently used by TeleOPMain (its `setFlywheelFromDistance` call is commented out in favor of the GP1 DPAD presets).
 With $d$ = horizontal distance (ft), $\Delta z = (\text{TARGET\_HEIGHT\_IN} - \text{SHOOTER\_HEIGHT\_IN}) / 12$ (ft), $\alpha = 70°$, $g = 32.2$ ft/s²:
 $$v_0 = \sqrt{\frac{g\,d^2}{2\cos^2\alpha\,(d\tan\alpha - \Delta z)}}$$
 $$\text{RPM} = \frac{v_0 / 0.85}{2\pi \cdot (2/12)} \cdot 60, \qquad \text{power} = \text{clamp}_{[0,1]}(\text{RPM} / 6000)$$
@@ -242,7 +247,7 @@ $$\theta_{\text{turret}} = \text{normalizeRadians}(\text{atan2}(Y_t - Y_r, X_t -
 
 # Field Coordinate System & Goal Locations
 
-Pedro Pathing field coordinates in inches. These constants are in `TeleOPMain` (telemetry only) and `TeleOPMainOld` (odometry aim). Goal height is `SubTurret.TARGET_HEIGHT_IN`.
+Pedro Pathing field coordinates in inches. These constants are in `TeleOPMain` (telemetry only) and `TeleOPOld` (odometry aim). Goal height is `SubTurret.TARGET_HEIGHT_IN`.
 
 | Target Feature | Alliance Color | Seesaw State | Target X (in) | Target Y (in) |
 |---|---|---|---|---|

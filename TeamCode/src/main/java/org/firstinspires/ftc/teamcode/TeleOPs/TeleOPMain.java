@@ -26,12 +26,16 @@ public class TeleOPMain extends LinearOpMode {
 
     // Define constants
     final double DRIVE_DEFAULT_POWER = 1.0;
-    final double DRIVE_SLOW_POWER    = 0.6;
-    final double DRIVE_CRAWL_POWER   = 0.3;
+    final double TRIGGER_THRESHOLD   = 0.2;
+
+    // Flywheel preset speeds (GP1 DPAD)
+    final double FLYWHEEL_HIGH_RPM   = 6000;
+    final double FLYWHEEL_MEDIUM_RPM = 4000;
+    final double FLYWHEEL_LOW_RPM    = 3000;
 
     // Drive variables
-    boolean slowMode = false;
     double drivePow = DRIVE_DEFAULT_POWER;
+    String flywheelMode = "OFF";
     boolean fieldCentricActive = true;
 
     boolean previousStickReset = false;
@@ -149,16 +153,19 @@ public class TeleOPMain extends LinearOpMode {
                 yP = -gamepad1.left_stick_y;
                 rP = gamepad1.right_stick_x;
 
-                // Slow mode toggles
+                // Flywheel presets (GP1 DPAD; the flywheel stays off until one is pressed, DPAD right turns it off)
                 if (gamepad1.dpad_up) {
-                    slowMode = false;
-                    drivePow = DRIVE_DEFAULT_POWER;
-                } else if (gamepad1.dpad_left || gamepad1.dpad_right) {
-                    slowMode = true;
-                    drivePow = DRIVE_SLOW_POWER;
+                    flywheelMode = "HIGH";
+                    turret.setTargetRPM(FLYWHEEL_HIGH_RPM);
+                } else if (gamepad1.dpad_left) {
+                    flywheelMode = "MEDIUM";
+                    turret.setTargetRPM(FLYWHEEL_MEDIUM_RPM);
                 } else if (gamepad1.dpad_down) {
-                    slowMode = true;
-                    drivePow = DRIVE_CRAWL_POWER;
+                    flywheelMode = "LOW";
+                    turret.setTargetRPM(FLYWHEEL_LOW_RPM);
+                } else if (gamepad1.dpad_right) {
+                    flywheelMode = "OFF";
+                    turret.setTargetRPM(0);
                 }
 
                 // Reset heading / recalibrate IMU (both stick buttons pressed edge detection)
@@ -215,12 +222,20 @@ public class TeleOPMain extends LinearOpMode {
                 previousDpadRight2 = currentDpadRight2;
 
                 // Intake Toggle (outtake has precedent for fail-safing)
-                if (gamepad1.right_trigger > 0.1) {
+                if (gamepad1.right_trigger > TRIGGER_THRESHOLD) {
                     intake.setPower(-1);
-                } else if (gamepad1.left_trigger > 0.1) {
+                } else if (gamepad1.left_trigger > TRIGGER_THRESHOLD) {
                     intake.setPower(1);
                 } else {
                     intake.setPower(0);
+                }
+
+                // Fire hold (GP1 right bumper runs the lifter while held; releasing stops it)
+                boolean firing = gamepad1.right_bumper;
+                if (firing) {
+                    intake.fire();
+                } else {
+                    intake.stopFire();
                 }
 
                 // Throat hold (GP1 left bumper closes the throat while held; releasing opens it again)
@@ -255,7 +270,7 @@ public class TeleOPMain extends LinearOpMode {
                 }
 
 
-            // AprilTag Turret Tracking and Flywheel (Limelight only; the turret servo is commanded only here)
+            // AprilTag Turret Tracking (Limelight only; the turret servo is commanded only here)
 
                 int clusterIndex = allianceClusters.get(selectedClusterIndex);
                 long nowMs       = System.currentTimeMillis();
@@ -284,11 +299,11 @@ public class TeleOPMain extends LinearOpMode {
                         turret.setTargetAngle(currentAngle + SMOOTHING * change);
                     }
 
-                    // Flywheel speed from the camera's measured distance (needs a 3D pose from the pipeline)
+                    // Cluster distance for telemetry (needs a 3D pose from the pipeline); flywheel speed now comes from the GP1 DPAD presets
                     if (cluster.has3d) {
                         double distance = computeTurretDistance(cluster);
                         clusterDistance = (clusterDistance < 0) ? distance : clusterDistance + SMOOTHING * (distance - clusterDistance);
-                        turret.setFlywheelFromDistance(clusterDistance);
+                        // turret.setFlywheelFromDistance(clusterDistance);
                     }
                 }
 
@@ -299,8 +314,9 @@ public class TeleOPMain extends LinearOpMode {
 
                 // Gamepad 1 Controls
                 telemetry.addLine("Gamepad 1 Controls -----------------------------");
-                telemetry.addData("Slow Mode", slowMode ? "ON ([DPAD_UP] to disable)" : "OFF ([DPAD_R/L/D] to enable)");
+                telemetry.addData("Flywheel", "%s ([DPAD_U] high, [DPAD_L] medium, [DPAD_D] low, [DPAD_R] off)", flywheelMode);
                 telemetry.addData("Throat", throatClosed ? "CLOSED (release [LB] to open)" : "OPEN (hold [LB] to close)");
+                telemetry.addData("Fire", firing ? "FIRING (release [RB] to stop)" : "OFF (hold [RB] to fire)");
                 telemetry.addLine();
 
                 // Gamepad 2 Controls

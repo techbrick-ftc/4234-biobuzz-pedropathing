@@ -13,7 +13,7 @@ import org.firstinspires.ftc.teamcode.SubSystems.SubIntake;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 @TeleOp(name = "TeleOP Main Old")
-public class TeleOPMainOld extends LinearOpMode {
+public class TeleOPOld extends LinearOpMode {
 
     // Define constants
     final double DRIVE_DEFAULT_POWER = 1.0;

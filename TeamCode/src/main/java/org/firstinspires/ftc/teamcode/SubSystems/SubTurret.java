@@ -37,9 +37,9 @@ public class SubTurret {
     public static final double TARGET_HEIGHT_IN  = 34.0; // TODO: Measure
     public static final double SHOOTER_HEIGHT_IN = 0.0;  // TODO: Measure (ball launch point)
 
-    // Throat Management
-    final double THROAT_CONTRACTED_POSITION = 0.4;
-    final double THROAT_EXPANDED_POSITION = 0.8;
+    // Throat Management //TODO: update as needed
+    final double THROAT_CONTRACTED_POSITION = 0.34;
+    final double THROAT_EXPANDED_POSITION = 0.66;
 
     public static boolean isBlueTeam = SubData.isBlueTeam;
 
@@ -60,7 +60,7 @@ public class SubTurret {
         turretRotation.setDirection(Servo.Direction.FORWARD);
         flyWheel.setDirection(DcMotorSimple.Direction.FORWARD);
         throatL.setDirection(Servo.Direction.REVERSE);
-        throatR.setDirection(Servo.Direction.FORWARD);
+        throatR.setDirection(Servo.Direction.REVERSE);
 
         // Use the goBILDA servo's full pulse range so SERVO_RANGE_RAD maps correctly (SDK default is 600-2400 us)
         if (turretRotation instanceof ServoImplEx) {
@@ -153,6 +153,13 @@ public class SubTurret {
 
         throatR.setPosition(THROAT_EXPANDED_POSITION);
         throatL.setPosition(THROAT_EXPANDED_POSITION);
+
+    }
+
+    public void throatPos(double position) {
+
+        throatR.setPosition(position);
+        throatL.setPosition(position);
 
     }
 
