@@ -19,6 +19,8 @@ public class SubTurret {
     // Turret Info
     public static final double TURRET_GEAR_RATIO = 2.75;
     public static final double MAX_TURRET_ANGLE_RAD = Math.PI / 2.0;
+    // goBILDA 5-turn servo: 5 rotations across position 0..1
+    public static final double SERVO_RANGE_RAD = 10.0 * Math.PI;
 
     // Flywheel Info
     final double FLYWHEEL_RPM = 6000;
@@ -63,8 +65,8 @@ public class SubTurret {
         // Apply 1:2.75 gear reduction ratio to convert turret angle to servo angle
         double servoAngleInRadians = clampedAngle * TURRET_GEAR_RATIO;
 
-        // Map servo angle to servo position [0, 1] (-pi = 0, pi = 1)
-        double servoPosition = (servoAngleInRadians / (2 * Math.PI)) + 0.5;
+        // Map servo angle to servo position [0, 1] (-SERVO_RANGE_RAD / 2 = 0, +SERVO_RANGE_RAD / 2 = 1)
+        double servoPosition = (servoAngleInRadians / SERVO_RANGE_RAD) + 0.5;
         turretRotation.setPosition(Math.max(0.0, Math.min(1.0, servoPosition)));
 
     }
