@@ -28,7 +28,7 @@ The following code is for use by Team #4234 in the 2026-2027 FTC season BioBuzz.
 * GoBilda Pinpoint odometry computer with two 4-bar dead wheel pods.
 * Turret rotated by a goBILDA 5-turn positional servo through a `2.75:1` gear reduction (turret limited to ±90°).
 * Flywheel shooter motor and two "throat" servos (`throatL` / `throatR`).
-* Intake / transfer motor.
+* Intake / transfer motor and a lifter motor that feeds balls into the flywheel (fire).
 * Limelight 3A (Ethernet), **fixed to the chassis** (it does not rotate with the turret). Used for AprilTag cluster tracking.
 * HuskyLens (I2C) and a USB webcam have subsystem code (`SubVision`, `SubAprilTag`) but are not used by any current OpMode.
 
@@ -46,6 +46,7 @@ The following code is for use by Team #4234 in the 2026-2027 FTC season BioBuzz.
 | `"throatL"` | `Servo` | `REVERSE` | N/A | `SubTurret` | Contracted `0.4`, expanded `0.8` |
 | `"throatR"` | `Servo` | `FORWARD` | N/A | `SubTurret` | Contracted `0.4`, expanded `0.8` |
 | `"intake"` | `DcMotorEx` | `REVERSE` (TODO: confirm) | `BRAKE` | `SubIntake` | Intake and transfer |
+| `"lifter"` | `DcMotorEx` | `FORWARD` | `BRAKE` | `SubIntake` | Fire: `0.8` power while firing, `0` when stopped |
 | `"limelight"` | `Limelight3A` | N/A | N/A | `TeleOPMain`, `TurretRotaterWithAprilTags`, `SubLimelight` | Ethernet, AprilTag pipeline `0` |
 | `"huskylens"` | `HuskyLens` | N/A | N/A | `SubVision` (unused) | I2C, 320 × 240, see `HuskyLens-Notes.md` |
 | `"Webcam 1"` | `WebcamName` | N/A | N/A | `SubAprilTag` (unused) | VisionPortal AprilTag processor |
@@ -111,7 +112,7 @@ All Pedro Pathing configuration, tuning, and procedure files are in the `pedro` 
 |---|---|---|
 | `SubDrivetrain` | Mecanum drive with field-centric mode and heading lock | `drive(x, y, rot, powerMult, fieldCentric)`, `setHeadingLock(bool)`, `isHeadingLockEnabled()`, `resetHeading()`, `getImu()`, `getRawImu()` (does a Pinpoint I2C read), `getPinpoint()` |
 | `SubTurret` | Turret servo aiming, flywheel, throat servos | `setTargetAngle(rad)`, `getTurretTargetAngle(unit)`, `setFlywheelFromDistance(in)`, `computeFlywheelRPM(in)`, `setTargetRPM(rpm)`, `getFlywheelTargetRPM()`, `Set(robotX, robotY, robotR, targetX, targetY)` (odometry aim + flywheel), `Contract()`, `Expand()` |
-| `SubIntake` | Intake / transfer motor | `setPower(pow)` |
+| `SubIntake` | Intake / transfer motor and lifter (fire) motor | `setPower(pow)`, `fire()`, `stopFire()` |
 | `SubData` | Static state that persists from Auto to TeleOp | `setTeamColor(isBlue)`, `recallTeam()`, `setSeesawHumanPlayerSideUp(bool)`, `recallSeesawHumanPlayerSideUp()` |
 | `SubLimelight` | Limelight cluster helper (not used by any OpMode yet; placeholder IDs) | `getBestClusterDetection()`, `getClusterBearing()`, `getClusterRange()`, `getRotationCorrection()`, `telemetryClusters()`, `stop()` |
 | `SubAprilTag` | Webcam VisionPortal cluster helper (unused) | Same shape as `SubLimelight` |
@@ -167,9 +168,10 @@ Heading lock is enabled by default. When the turn stick returns to zero, the con
 * **X:** Toggle heading lock.
 * **Y:** Seesaw human player side UP.
 * **B:** Seesaw human player side DOWN.
-* **Right Trigger:** Outtake (intake power `-1`, takes priority).
-* **Left Trigger:** Intake (intake power `+1`).
+* **Right Trigger (`> 0.2`):** Outtake (intake power `-1`, takes priority).
+* **Left Trigger (`> 0.2`):** Intake (intake power `+1`).
 * **Left Bumper (hold):** Close the throat (`turret.Contract()`). Releasing it opens the throat (`turret.Expand()`). This is a hold, not a toggle.
+* **Right Bumper (hold):** Fire (`intake.fire()`, lifter power `0.8`). Releasing it stops the lifter (`intake.stopFire()`). This is a hold, not a toggle.
 
 ### Gamepad 2 (Operator)
 * **Left Bumper + Right Bumper:** Toggle field-centric / robot-centric.
