@@ -1,17 +1,14 @@
 package org.firstinspires.ftc.teamcode.SubSystems;
 
-import com.qualcomm.robotcore.hardware.AnalogInput;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.I2cDevice;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
-// Class description: Code and math for turret control and autnonmous aiming.
+// Class description: Code and math for turret control and autonomous aiming.
 public class SubTurret {
 
     private final Servo turretRotation;
@@ -21,6 +18,7 @@ public class SubTurret {
 
     // Turret Info
     public static final double TURRET_GEAR_RATIO = 2.75;
+    public static final double MAX_TURRET_ANGLE_RAD = Math.PI / 2.0;
 
     // Flywheel Info
     final double FLYWHEEL_RPM = 6000;
@@ -33,7 +31,7 @@ public class SubTurret {
 
     public static boolean isBlueTeam = SubData.isBlueTeam;
 
-    private int turretTargetAngle = 0;
+    private double turretTargetAngle = 0;
     private double distanceToTarget = 0;
 
     public SubTurret(HardwareMap hardwareMap) {
@@ -58,15 +56,22 @@ public class SubTurret {
 
     public void setTargetAngle(double targetAngleInRadians) {
 
-        // -pi = 0, pi = 1
-        turretRotation.setPosition((targetAngleInRadians / (2 * Math.PI)) + 0.5);
+        // Clamp target turret angle to +/- 90 degrees (+/- pi/2 radians)
+        double clampedAngle = Math.max(-MAX_TURRET_ANGLE_RAD, Math.min(MAX_TURRET_ANGLE_RAD, targetAngleInRadians));
+        turretTargetAngle = clampedAngle;
+
+        // Apply 1:2.75 gear reduction ratio to convert turret angle to servo angle
+        double servoAngleInRadians = clampedAngle * TURRET_GEAR_RATIO;
+
+        // Map servo angle to servo position [0, 1] (-pi = 0, pi = 1)
+        double servoPosition = (servoAngleInRadians / (2 * Math.PI)) + 0.5;
+        turretRotation.setPosition(Math.max(0.0, Math.min(1.0, servoPosition)));
 
     }
 
     public void setTargetRPM(double targetRPM) {
         flyWheel.setPower(targetRPM / FLYWHEEL_RPM);
     }
-
 
     public void Set(double robotX, double robotY, double robotR, double targetX, double targetY) {
 
@@ -81,7 +86,12 @@ public class SubTurret {
         // Flywheel Calculations
         double flywheelTargetRPM = (Math.sqrt((32.2 * Math.pow(targetX - robotX, 2)) / (2.0 * Math.pow(Math.cos(Math.toRadians(TURRET_ANGLE)), 2) * ((targetX - robotX) * Math.tan(Math.toRadians(TURRET_ANGLE)) - (targetY - robotY)))) / (2.0 * Math.PI * (2.0 / 12.0))) * 60.0;
         setTargetAngle(targetAngleRelativeToRobot);
+        setTargetRPM(flywheelTargetRPM);
 
+    }
+
+    public double getTurretTargetAngle(AngleUnit angleUnit) {
+        return angleUnit.fromRadians(turretTargetAngle);
     }
 
     public void Contract() {
@@ -99,5 +109,3 @@ public class SubTurret {
     }
 
 }
-
-// TODO: Turret ratio is 2.75:1 as per GoBilda website. Motor encoder is mounted to smaller gear at a 1:1 ratio. Need to add this gear ratio to the code.

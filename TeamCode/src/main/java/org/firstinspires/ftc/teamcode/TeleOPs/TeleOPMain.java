@@ -204,7 +204,6 @@ public class TeleOPMain extends LinearOpMode {
                 telemetry.addData("Target Pose", "X: %.1f, Y: %.1f", targetX, targetY);
                 telemetry.addData("Distance to Target", "%.2f", turret.getDistanceToTarget());
                 telemetry.addData("Turret Target Angle (deg)", "%.2f", turret.getTurretTargetAngle(AngleUnit.DEGREES));
-                telemetry.addData("Turret Current Angle (deg)", "%.2f", turret.getTurretCurrentAngle(AngleUnit.DEGREES));
                 telemetry.addData("Raw Heading (radians)", drive.getRawImu());
                 telemetry.addData("Drive Power Multiplier", drivePow);
 
