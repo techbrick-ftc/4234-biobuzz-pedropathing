@@ -58,8 +58,6 @@ public class TeleOPMain extends LinearOpMode {
     final double BLUE_HUMAN_PLAYER_SIDE_TARGET_Y = 86.4;
     final double BLUE_OTHER_SIDE_TARGET_Y = 57.6;
 
-    final double TARGET_HEIGHT_GLOBAL = 34; // TODO: Measure
-
 
     // AprilTag clusters: names and the first tag ID of each cluster (parallel arrays); each cluster is TAGS_PER_CLUSTER consecutive 36h11 IDs.
     // Alliance is read from the first letter of the name: "R" = red, "B" = blue.
@@ -72,23 +70,27 @@ public class TeleOPMain extends LinearOpMode {
     static final double CAMERA_FORWARD_OFFSET_IN = 0.0;  // camera lens distance in front of the turret axis
     static final double CAMERA_LEFT_OFFSET_IN    = 0.0;  // camera lens distance left of the turret axis (negative = right)
     static final double CAMERA_YAW_DEGREES       = 0.0;  // camera heading vs robot forward (positive = turned left)
+    static final double CAMERA_PITCH_DEGREES     = 0.0;  // camera tilt vs horizontal (positive = tilted up); TODO: measure (used with 3D poses)
 
     // Turret tracking tuning
-    static final double SMOOTHING              = 0.5;    // fraction of the way toward the cluster angle per new camera frame
+    static final double SMOOTHING              = 0.5;    // fraction of the way toward the new cluster angle / distance per fresh camera frame
     static final double TRACK_DEADBAND_DEGREES = 1.0;    // turret changes smaller than this are ignored
     static final double ROLL_THRESHOLD_DEGREES = 90.0;   // clusters rolled further than this are upside down
     static final long   MAX_FRAME_AGE_MS       = 100;    // older camera frames are ignored
-    static final long   TARGET_LOST_TIMEOUT_MS = 250;    // how long to hold aim after losing the cluster before facing forward
+    static final long   TARGET_LOST_TIMEOUT_MS = 250;    // telemetry shows TRACKING this long after the last sighting, then HOLDING (turret always holds its aim)
     static final int    APRILTAG_PIPELINE      = 0;
 
-    // Turret tracking state
+    // Turret tracking state (last sighting is kept for telemetry so it doesn't flicker between camera frames)
     List<Integer> allianceClusters;
     int selectedClusterIndex = 0;
     boolean previousDpadLeft2  = false;
     boolean previousDpadRight2 = false;
     long lastFrameStamp        = -1;
     long lastTargetSeenMs      = -1;
-    double visionTurretAngle   = 0;
+    long previousLoopMs        = -1;
+    ClusterReading lastCluster = null;
+    double lastClusterAngle    = 0;
+    double clusterDistance     = -1;    // smoothed horizontal distance from the turret axis (inches), -1 until the first 3D sighting
 
 
     // Declare drivetrain subsystem, turret, and follower
@@ -130,6 +132,9 @@ public class TeleOPMain extends LinearOpMode {
 
         waitForStart();
         if (isStopRequested()) return;
+
+        // Power the turret servo facing forward; it then only moves toward the AprilTag cluster and holds when it is lost
+        turret.setTargetAngle(0);
 
         while (opModeIsActive()) {
 
@@ -218,11 +223,19 @@ public class TeleOPMain extends LinearOpMode {
                     intake.setPower(0);
                 }
 
+                // Throat hold (GP1 left bumper closes the throat while held; releasing opens it again)
+                boolean throatClosed = gamepad1.left_bumper;
+                if (throatClosed) {
+                    turret.Contract();
+                } else {
+                    turret.Expand();
+                }
+
 
                 // Drive execution
                 drive.drive(xP, yP, rP, drivePow, fieldCentricActive);
 
-                // Turret and Flywheel target coordinates
+                // Odometry goal coordinates (telemetry only; the turret and flywheel are driven by the Limelight)
                 if (isBlueTeam) {
                     if (seesawHumanPlayerSideIsUp) {
                         targetX = BLUE_HUMAN_PLAYER_SIDE_TARGET_X;
@@ -241,45 +254,45 @@ public class TeleOPMain extends LinearOpMode {
                     }
                 }
 
-                // Update flywheel (and odometry turret angle, overridden below) using current robot pose and target coordinates
-                turret.Set(
-                    robotPose.x(),
-                    robotPose.y(),
-                    robotPose.heading(),
-                    targetX,
-                    targetY
-                );
 
-
-            // AprilTag Turret Tracking
+            // AprilTag Turret Tracking and Flywheel (Limelight only; the turret servo is commanded only here)
 
                 int clusterIndex = allianceClusters.get(selectedClusterIndex);
                 long nowMs       = System.currentTimeMillis();
+                long loopTimeMs  = (previousLoopMs < 0) ? 0 : nowMs - previousLoopMs;
+                previousLoopMs   = nowMs;
 
-                // Only act on each camera frame once, and only if it is fresh
+                // Only act on each camera frame once, and only if it is fresh; stale frames count as not seen
                 LLResult result  = (limelight != null) ? limelight.getLatestResult() : null;
                 boolean newFrame = result != null && result.getControlHubTimeStampNanos() != lastFrameStamp && result.getStaleness() < MAX_FRAME_AGE_MS;
                 if (result != null) {
                     lastFrameStamp = result.getControlHubTimeStampNanos();
                 }
 
-                ClusterReading cluster = findCluster(result, CLUSTER_FIRST_IDS[clusterIndex]);
-                double clusterAngle    = (cluster != null) ? computeTurretAngle(cluster) : Double.NaN;
+                ClusterReading cluster = newFrame ? findCluster(result, CLUSTER_FIRST_IDS[clusterIndex]) : null;
 
-                // Ease toward the cluster when visible; face forward once it has been lost for TARGET_LOST_TIMEOUT_MS
+                // Ease toward the cluster on each fresh sighting; otherwise hold the current aim and flywheel speed
                 if (cluster != null) {
                     lastTargetSeenMs = nowMs;
-                    double change    = clusterAngle - visionTurretAngle;
+                    lastCluster      = cluster;
+                    lastClusterAngle = computeTurretAngle(cluster);
 
-                    if (newFrame && Math.abs(Math.toDegrees(change)) > TRACK_DEADBAND_DEGREES) {
-                        visionTurretAngle += SMOOTHING * change;
+                    double currentAngle = turret.getTurretTargetAngle(AngleUnit.RADIANS);
+                    double change       = lastClusterAngle - currentAngle;
+
+                    if (Math.abs(Math.toDegrees(change)) > TRACK_DEADBAND_DEGREES) {
+                        turret.setTargetAngle(currentAngle + SMOOTHING * change);
                     }
-                } else if (lastTargetSeenMs < 0 || nowMs - lastTargetSeenMs > TARGET_LOST_TIMEOUT_MS) {
-                    visionTurretAngle = 0;
+
+                    // Flywheel speed from the camera's measured distance (needs a 3D pose from the pipeline)
+                    if (cluster.has3d) {
+                        double distance = computeTurretDistance(cluster);
+                        clusterDistance = (clusterDistance < 0) ? distance : clusterDistance + SMOOTHING * (distance - clusterDistance);
+                        turret.setFlywheelFromDistance(clusterDistance);
+                    }
                 }
 
                 boolean tracking = lastTargetSeenMs >= 0 && nowMs - lastTargetSeenMs <= TARGET_LOST_TIMEOUT_MS;
-                turret.setTargetAngle(visionTurretAngle);
 
 
             // Telemetry
@@ -287,6 +300,7 @@ public class TeleOPMain extends LinearOpMode {
                 // Gamepad 1 Controls
                 telemetry.addLine("Gamepad 1 Controls -----------------------------");
                 telemetry.addData("Slow Mode", slowMode ? "ON ([DPAD_UP] to disable)" : "OFF ([DPAD_R/L/D] to enable)");
+                telemetry.addData("Throat", throatClosed ? "CLOSED (release [LB] to open)" : "OPEN (hold [LB] to close)");
                 telemetry.addLine();
 
                 // Gamepad 2 Controls
@@ -303,13 +317,15 @@ public class TeleOPMain extends LinearOpMode {
                 telemetry.addData("Robot Pose Y", "%.2f", robotPose.y());
                 telemetry.addData("Robot Heading (deg)", "%.2f", Math.toDegrees(robotPose.heading()));
                 telemetry.addData("Target Pose", "X: %.1f, Y: %.1f", targetX, targetY);
-                telemetry.addData("Turret Mode", limelight == null ? "FORWARD (no Limelight)" : (tracking ? "TRACKING" : "FORWARD"));
-                telemetry.addData("Cluster Tags Visible", cluster != null ? cluster.tagCount + " / " + TAGS_PER_CLUSTER : "NO");
-                telemetry.addData("Cluster Bearing (deg)", cluster != null ? String.format("%.1f", Math.toDegrees(clusterAngle)) : "N/A");
-                telemetry.addData("Cluster Distance (in)", (cluster != null && cluster.has3d) ? String.format("%.1f", Math.hypot(cluster.forwardInches, cluster.rightInches)) : "N/A");
+                telemetry.addData("Turret Mode", limelight == null ? "NO LIMELIGHT (holding forward)" : (tracking ? "TRACKING" : "HOLDING"));
+                telemetry.addData("Cluster Tags Visible", (tracking && lastCluster != null) ? lastCluster.tagCount + " / " + TAGS_PER_CLUSTER : "NO");
+                telemetry.addData("Cluster Bearing (deg)", (tracking && lastCluster != null) ? String.format("%.1f", Math.toDegrees(lastClusterAngle)) : "N/A");
+                telemetry.addData("Cluster Distance (in)", clusterDistance >= 0 ? String.format("%.1f", clusterDistance) : "N/A (needs 3D pose)");
                 telemetry.addData("Turret Target Angle (deg)", "%.2f", turret.getTurretTargetAngle(AngleUnit.DEGREES));
-                telemetry.addData("Raw Heading (radians)", drive.getRawImu());
+                telemetry.addData("Flywheel Target RPM", "%.0f", turret.getFlywheelTargetRPM());
+                telemetry.addData("Raw Heading (radians)", drive.getPinpoint().getHeading(AngleUnit.RADIANS));
                 telemetry.addData("Drive Power Multiplier", drivePow);
+                telemetry.addData("Loop Time (ms)", loopTimeMs);
 
                 telemetry.update();
         }
@@ -335,19 +351,21 @@ public class TeleOPMain extends LinearOpMode {
     }
 
     // Cluster reading averaged over its visible, right-side-up tags.
-    // txDegrees (positive = right) is always available; the 3D position (inches, viewed from above) only exists if the Limelight pipeline sends 3D poses.
+    // txDegrees (positive = right) is always available; the 3D position (inches, camera axes) only exists if the Limelight pipeline sends 3D poses.
     private static class ClusterReading {
         final double txDegrees;
         final boolean has3d;
         final double forwardInches;
         final double rightInches;
+        final double downInches;
         final int tagCount;
 
-        ClusterReading(double txDegrees, boolean has3d, double forwardInches, double rightInches, int tagCount) {
+        ClusterReading(double txDegrees, boolean has3d, double forwardInches, double rightInches, double downInches, int tagCount) {
             this.txDegrees     = txDegrees;
             this.has3d         = has3d;
             this.forwardInches = forwardInches;
             this.rightInches   = rightInches;
+            this.downInches    = downInches;
             this.tagCount      = tagCount;
         }
     }
@@ -361,6 +379,7 @@ public class TeleOPMain extends LinearOpMode {
         double txSum      = 0;
         double forwardSum = 0;
         double rightSum   = 0;
+        double downSum    = 0;
         int tagCount      = 0;
         int count3d       = 0;
 
@@ -370,7 +389,7 @@ public class TeleOPMain extends LinearOpMode {
             if (id >= firstTagId && id < firstTagId + TAGS_PER_CLUSTER) {
                 Pose3D pose = detection.getTargetPoseCameraSpace();
 
-                // Limelight camera space: x = right, z = forward (meters); a forward distance <= 0 means the pipeline sent no 3D pose
+                // Limelight camera space: x = right, y = down, z = forward (meters); a forward distance <= 0 means the pipeline sent no 3D pose
                 Position position = (pose != null) ? pose.getPosition().toUnit(DistanceUnit.INCH) : null;
                 boolean pose3d    = position != null && position.z > 0;
 
@@ -385,6 +404,7 @@ public class TeleOPMain extends LinearOpMode {
                 if (pose3d) {
                     forwardSum += position.z;
                     rightSum   += position.x;
+                    downSum    += position.y;
                     count3d++;
                 }
             }
@@ -396,28 +416,42 @@ public class TeleOPMain extends LinearOpMode {
 
         boolean has3d = count3d > 0;
 
-        return new ClusterReading(txSum / tagCount, has3d, has3d ? forwardSum / count3d : 0, has3d ? rightSum / count3d : 0, tagCount);
+        return new ClusterReading(txSum / tagCount, has3d, has3d ? forwardSum / count3d : 0, has3d ? rightSum / count3d : 0, has3d ? downSum / count3d : 0, tagCount);
     }
 
     // Converts a camera-space cluster reading into the turret angle that points at it (radians, positive = left)
     private double computeTurretAngle(ClusterReading cluster) {
-        double yaw = Math.toRadians(CAMERA_YAW_DEGREES);
 
         // No 3D pose from the pipeline: use the camera's horizontal angle (positive = right) with no parallax correction
         if (!cluster.has3d) {
-            return yaw - Math.toRadians(cluster.txDegrees);
+            return Math.toRadians(CAMERA_YAW_DEGREES) - Math.toRadians(cluster.txDegrees);
         }
 
-        // Rotate from camera axes into robot axes (camera left = -right)
-        double cameraLeft   = -cluster.rightInches;
-        double robotForward = cluster.forwardInches * Math.cos(yaw) - cameraLeft * Math.sin(yaw);
-        double robotLeft    = cluster.forwardInches * Math.sin(yaw) + cameraLeft * Math.cos(yaw);
+        double[] position = toTurretFrame(cluster);
+        return Math.atan2(position[1], position[0]);
+    }
+
+    // Horizontal distance (inches) from the turret axis to a cluster that has a 3D pose
+    private double computeTurretDistance(ClusterReading cluster) {
+        double[] position = toTurretFrame(cluster);
+        return Math.hypot(position[0], position[1]);
+    }
+
+    // Converts a 3D cluster reading into its level position from the turret axis: {inches forward, inches left}
+    private double[] toTurretFrame(ClusterReading cluster) {
+        double yaw   = Math.toRadians(CAMERA_YAW_DEGREES);
+        double pitch = Math.toRadians(CAMERA_PITCH_DEGREES);
+
+        // Remove the camera tilt so forward is level with the floor (camera y points down)
+        double cameraForward = cluster.forwardInches * Math.cos(pitch) + cluster.downInches * Math.sin(pitch);
+        double cameraLeft    = -cluster.rightInches;
+
+        // Rotate from camera axes into robot axes
+        double robotForward = cameraForward * Math.cos(yaw) - cameraLeft * Math.sin(yaw);
+        double robotLeft    = cameraForward * Math.sin(yaw) + cameraLeft * Math.cos(yaw);
 
         // Shift so the point is measured from the turret axis instead of the camera
-        double forwardOfTurret = robotForward + CAMERA_FORWARD_OFFSET_IN;
-        double leftOfTurret    = robotLeft + CAMERA_LEFT_OFFSET_IN;
-
-        return Math.atan2(leftOfTurret, forwardOfTurret);
+        return new double[] {robotForward + CAMERA_FORWARD_OFFSET_IN, robotLeft + CAMERA_LEFT_OFFSET_IN};
     }
 }
 
